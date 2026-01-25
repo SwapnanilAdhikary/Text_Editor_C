@@ -8,18 +8,20 @@
 
 struct termios orig_termios;
 
+// define a macro to get the control key
+#define CTRL_KEY(k) ((k) & 0x1f)
+
 
 void die(const char *s){
+    write(STDOUT_FILENO, "\x1b[2J", 4);
+    write(STDOUT_FILENO, "\x1b[H", 3);
+
     perror(s);
     exit(1);
 }
-
-
-
 void disable_raw_mode(){
     tcsetattr(STDIN_FILENO,TCSAFLUSH,&orig_termios);
 }
-
 void enable_raw_mode(){
     if(tcgetattr(STDIN_FILENO,&orig_termios) == -1){
         die("tcgetattr");
@@ -39,29 +41,47 @@ void enable_raw_mode(){
     }
 }
 
+char editor_read_key(){
+    int nread;
+    char c;
+    while((nread = read(STDIN_FILENO,&c,1)) != 1){
+        if(nread == -1 && errno != EAGAIN){ 
+            die("read");
+        }
+    }
+    return c;
+}
+
+void editorProcessKeypress(){
+    char c = editor_read_key();
+    switch(c){
+        case CTRL_KEY('q'):
+            write(STDOUT_FILENO, "\x1b[2J", 4);
+            write(STDOUT_FILENO, "\x1b[H", 3);
+            exit(0);
+            break;
+    }
+}
+
+void editorDrawRows(){
+    int y;
+    for(y = 0; y< 24;y++){
+        write(STDOUT_FILENO, "~\r\n", 3);
+    }
+}
+void editorRefreshScreen(){
+    write(STDOUT_FILENO,"\x1b[2J",4);
+    write(STDOUT_FILENO, "\x1b[H", 3);
+    editorDrawRows();
+    write(STDOUT_FILENO, "\x1b[H", 3);
+}
 
 int main(){
     enable_raw_mode();
-    char c;
-    while(read(STDIN_FILENO,&c,1) == 1 && c != 'q')
-    {
-        if (read(STDIN_FILENO, &c, 1) == -1 && errno != EAGAIN) die("read");
-        if(c == '\t') // if a tab is detected, print \t
-        {
-            write(STDOUT_FILENO,"\\t",2);
-        }
-        else if(c == '\n') // if a new line is detected, print \n
-        {
-            write(STDOUT_FILENO,"\\n",2);
-        }
-        else{ // if any other character is detected, print the character
-            write(STDOUT_FILENO,&c,1);
-        }
-        if(iscntrl(c)){ // if the character is a control character, print the ASCII value
-            printf("%d\r\n",c);
-        }else{ // if the character is not a control character, print the ASCII value and the character
-            printf("%d ('%c')\r\n",c,c);
-        }
+    while(1){
+        editorRefreshScreen();
+        editorProcessKeypress();
     }
+    disable_raw_mode();
     return 0;
 }
