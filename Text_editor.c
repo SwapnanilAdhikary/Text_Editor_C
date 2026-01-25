@@ -6,8 +6,10 @@
 #include<errno.h>
 
 
-struct termios orig_termios;
-
+struct editorConfig {
+    struct termios orig_termios;
+  };
+  struct editorConfig E;
 // define a macro to get the control key
 #define CTRL_KEY(k) ((k) & 0x1f)
 
@@ -20,15 +22,17 @@ void die(const char *s){
     exit(1);
 }
 void disable_raw_mode(){
-    tcsetattr(STDIN_FILENO,TCSAFLUSH,&orig_termios);
+    if(tcsetattr(STDIN_FILENO,TCSAFLUSH,&E.orig_termios) == -1){
+        die("tcsetattr");
+    }
 }
 void enable_raw_mode(){
-    if(tcgetattr(STDIN_FILENO,&orig_termios) == -1){
+    if(tcgetattr(STDIN_FILENO,&E.orig_termios) == -1){
         die("tcgetattr");
     }
     atexit(disable_raw_mode);
 
-    struct termios raw = orig_termios;
+    struct termios raw = E.orig_termios;
     raw.c_iflag &= ~(BRKINT | ICRNL | INPCK | ISTRIP | IXON);
     raw.c_lflag &= ~(ECHO | ICANON | ISIG);
     raw.c_oflag &= ~(OPOST);
